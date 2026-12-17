@@ -89,6 +89,7 @@ spec:
         - gitops-version-pinned
       inputs:
         action: argo-synced
+        repo: ${repo}
         application: ${application}
       onFailure:
         escalate: ba
