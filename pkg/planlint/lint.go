@@ -215,6 +215,11 @@ var infraActions = map[string]bool{
 	"register-cluster-route":      true,
 	"register-auth-overlay":       true,
 	"register-renovate-enrolment": true,
+	// THE ARGO CUSTOMER-CLUSTER CHECKS (verify-argo-release-flow): the customer's
+	// forge pipeline, the version pinned in their gitops repo, and Argo's verdict.
+	"forge-checks-passed":   true,
+	"gitops-version-pinned": true,
+	"argo-synced":           true,
 }
 
 // knownInfraActions returns the allowlist sorted, so the error message is stable
