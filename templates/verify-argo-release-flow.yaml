@@ -1,0 +1,114 @@
+# verify-argo-release-flow — deterministic verification that a release actually
+# went out on an ARGO customer cluster (leartech-ship-proven-umbrella + the
+# customer's own forge + ApplicationSets), the sibling of verify-release-flow.
+#
+# WHY A SECOND TEMPLATE. verify-release-flow is JX3's: a Tekton release
+# PipelineRun, a jx-release promote PR, a jx-boot Job, and a Deployment in
+# jx-staging. A customer cluster (customer17) has NONE of those facts — its
+# release is:
+#
+#   1. the app repo's main (merged PR) is green on the customer's OWN forge
+#      (its `.lighthouse` presubmit/release ran on the forge's Tekton)
+#   2. the release wrote a version into the customer's gitops repo:
+#      helmfiles/<env>/<service>.yaml  (version: <the chart version it built>)
+#   3. Argo CD's Application for that environment (customer-staging /
+#      customer-production, from the customer-workloads ApplicationSet) is
+#      Synced + Healthy
+#   4. the Deployment in <env> is running that version and has a ready replica
+#
+# So the four checks are the Argo-shaped equivalents; each is a thin check step
+# on leartech-agent-infra-go reading ONE fact and passing on its typed verdict.
+#
+#   Step 1  forge-checks-passed       the merged commit's forge statuses are green
+#   Step 2  gitops-version-pinned     helmfiles/<env>/<service>.yaml names the version
+#   Step 3  argo-synced               Application/<application> is Synced + Healthy
+#   Step 4  deploy-healthy            Deployment/<service> in <env> runs that version
+#
+# Integration with the controller's injection: this template is selected per
+# cluster by plan-api's injection policy (LEARTECH_INJECTION_POLICY_PATH). A
+# JX3 cluster's policy names verify-release-flow; a customer cluster's names
+# this one — the engine is unchanged (a rule's `inject.use` is any registered
+# PlanTemplate).
+apiVersion: agent.leartech.io/v1alpha1
+kind: PlanTemplate
+metadata:
+  name: verify-argo-release-flow
+spec:
+  params:
+    - name: repo
+      required: true # owner/name of the released service repo on the customer's forge
+    - name: pr
+      required: false # the merged PR number on the forge (its merge commit is the release sha)
+    - name: sha
+      required: false # explicit release commit; overrides pr
+    - name: service
+      required: false # deployed service name; defaults to the bare repo name
+    - name: env
+      required: true # the environment / namespace: staging or production
+    - name: gitopsRepo
+      required: true # the customer's gitops repo (owner/name on the same forge), e.g. customer17/gitops
+    - name: application
+      required: true # the Argo CD Application for that env, e.g. customer-staging
+  steps:
+    # Step 1 — the merge's commit carries a green forge status (the forge's own
+    # pipeline ran and passed; nothing is pending).
+    - name: forge-checks-passed
+      kind: check
+      agentType: leartech-agent-infra-go
+      inputs:
+        action: forge-checks-passed
+        repo: ${repo}
+        pr: ${pr}
+        sha: ${sha}
+      onFailure:
+        escalate: ba
+        context:
+          hint: "read the forge's pipeline run for this commit (its Tekton PipelineRun in the forgejo namespace); a missing status means the repo's .lighthouse trigger did not fire"
+    # Step 2 — the release wrote its version into the customer's own gitops repo
+    # (helmfiles/<env>/<service>.yaml). A green pipeline that changed nothing is
+    # the quietest failure this repository can have.
+    - name: gitops-version-pinned
+      kind: check
+      agentType: leartech-agent-infra-go
+      dependsOn:
+        - forge-checks-passed
+      inputs:
+        action: gitops-version-pinned
+        repo: ${gitopsRepo}
+        service: ${service}
+        env: ${env}
+      onFailure:
+        escalate: ba
+        context:
+          hint: "read helmfiles/<env>/<service>.yaml in the gitops repo; version 0.0.0 means the release pipeline never wrote one (check the repo's release.yaml step and that the app-charts registry push succeeded)"
+    # Step 3 — Argo CD has reconciled that gitops state.
+    - name: argo-synced
+      kind: check
+      agentType: leartech-agent-infra-go
+      dependsOn:
+        - gitops-version-pinned
+      inputs:
+        action: argo-synced
+        application: ${application}
+      onFailure:
+        escalate: ba
+        context:
+          hint: "kubectl -n argocd get application <application> -o yaml — check status.sync.status, the revision it compares against, and any comparison error (a chart pull that 403s surfaces as a window of comparison errors)"
+    # Step 4 — the AUTHORITATIVE "the release is out" gate: the Deployment in
+    # <env> runs the pinned version and has a ready replica.
+    - name: deploy-healthy
+      kind: check
+      agentType: leartech-agent-infra-go
+      dependsOn:
+        - argo-synced
+      inputs:
+        action: deploy-health
+        repo: ${repo}
+        service: ${service}
+        namespace: ${env}
+        env: ${env}
+        gitops_repo: ${gitopsRepo}
+      onFailure:
+        escalate: ba
+        context:
+          hint: "compare the Deployment's image tag in <env> with the version pinned in helmfiles/<env>/<service>.yaml; check pod events for ImagePullBackOff/CrashLoopBackOff"
