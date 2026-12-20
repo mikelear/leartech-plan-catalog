@@ -90,6 +90,9 @@ spec:
       inputs:
         action: argo-synced
         repo: ${repo}
+        env: ${env}
+        service: ${service}
+        gitops_repo: ${gitopsRepo}
         application: ${application}
       onFailure:
         escalate: ba
