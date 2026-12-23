@@ -885,7 +885,8 @@ spec:
 // that use them. Mirrors leartech-mcp-servers cmd/infra-go.
 func TestInfraActions_IncludesWebhookAndScaffoldProject(t *testing.T) {
 	actions := []string{"create-webhook", "webhook-ready", "scaffold-project",
-		"register-cluster-route", "register-auth-overlay", "register-renovate-enrolment"}
+		"register-cluster-route", "register-auth-overlay", "register-renovate-enrolment",
+		"register-spa-client"}
 	for _, a := range actions {
 		if !infraActions[a] {
 			t.Errorf("infraActions missing %q — register/bootstrap templates using it would fail R21", a)

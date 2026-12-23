@@ -214,6 +214,7 @@ var infraActions = map[string]bool{
 	"webhook-ready":               true,
 	"register-cluster-route":      true,
 	"register-auth-overlay":       true,
+	"register-spa-client":         true,
 	"register-renovate-enrolment": true,
 	// THE ARGO CUSTOMER-CLUSTER CHECKS (verify-argo-release-flow): the customer's
 	// forge pipeline, the version pinned in their gitops repo, and Argo's verdict.
