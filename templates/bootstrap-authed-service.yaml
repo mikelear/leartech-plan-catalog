@@ -244,6 +244,14 @@ spec:
           do NOT merge. Opening a PR is not success; reaching green is, and a blocked run is
           recorded as a failure so it recycles.
           KEEP the inherited auth middleware (JWKS/Hydra) — the service audience must be ${name}.
+          THE TEMPLATE IS A SCAFFOLD. Its shell (brand, sign-in control, router outlet), its
+          placeholder landing and its runtime config are the platform contract and stay. Any demo
+          chrome the template ships (a navigation of its own, demo screens, a token dump, the specs
+          asserting them) is NOT part of this product: when this goal cites a design artefact, that
+          artefact is the WHOLE screen — replace the placeholder landing with it and delete the
+          template's demo chrome and the specs that assert it. If no design artefact is cited, replace
+          the placeholder copy with this service's first screen and still do not add demo chrome of
+          your own.
           KEEP whatever the template wired (auth already noted; also DB, backing clients, etc.) —
           do NOT rip it out. The service MUST reach /health green: if ANY inherited dependency
           isn't provisioned yet (a DB/CNPG secret, a backing service), make that connection

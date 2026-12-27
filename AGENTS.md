@@ -134,3 +134,36 @@ run time (there is no `goal` field at step level; it goes **inside** `inputs`). 
 
 The full rule list with rationale + fixes is `docs/rules.md`. A Plan the catalog accepts
 is one the controller will admit **and** the agents can actually run.
+
+## A design artefact is the WHOLE screen — what a design-driving goal must say
+
+When a Plan's step builds a UI from a **sealed design artefact** (`mcp__design__read_artifact_file`,
+its `option-*.html`), that artefact is a whole page — **shell included** — and the delivered page
+must equal it. Two things go wrong otherwise, and both have been measured:
+
+- the golden service template's own demo chrome ends up wrapped around the design (its nav, its demo
+  screens, its token dump), and the template's own specs assert that chrome — so keeping it is the
+  way to stay green;
+- the goal says "match the design's LOOK", which an agent reads as *style this component*, not
+  *this IS the page*.
+
+So a design-driving goal MUST say, in these words or their like:
+
+```
+DESIGN SOURCE — SEALED ARTEFACT <id> (label <label>). Read its files with
+mcp__design__read_artifact_file (never curl a signed URL):
+  - DESIGN.md      — the written spec
+  - option-*.html  — the approved page: THE WHOLE SCREEN, shell included
+
+THE ARTEFACT IS THE WHOLE PAGE. It REPLACES the template's placeholder landing and any
+template chrome the design does not show — template navigation, demo screens, debug
+panels, and the specs/tests that assert them. Do not add the design's screen NEXT TO the
+template's own page, and do not keep template chrome around it. If a delivered page
+differs from the artefact, the artefact is right.
+```
+
+A *scaffold* is not a design. The golden templates are scaffolds (`AGENTS.md` in each template says
+so): the auth wiring, the runtime config (`api.conf.json`), prerender/SEO and the `/auth/callback`
+route are the platform contract and stay; anything that is only there as a demo of the template is
+not. If the goal does not say which, the agent keeps the template's screen — the safer-looking
+choice against its own gates, and the wrong one for the product.
