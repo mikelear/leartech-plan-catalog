@@ -167,3 +167,50 @@ so): the auth wiring, the runtime config (`api.conf.json`), prerender/SEO and th
 route are the platform contract and stay; anything that is only there as a demo of the template is
 not. If the goal does not say which, the agent keeps the template's screen — the safer-looking
 choice against its own gates, and the wrong one for the product.
+
+## The design-driven step ALSO ships its tests — preview (mocked) and staging (real), in the same PR
+
+A goal that builds a screen from a design artefact has not finished when the page renders. The
+screen's STATES and the wiring that makes it work are what a test pack is for, and the step that
+delivers the page delivers its packs too — **in the same PR**, because a spec nobody runs is not
+coverage and a spec written in a follow-up PR never gets written.
+
+Two lists, two environments, not one list run twice:
+
+- **PREVIEW packs (mocked, per PR — the design's states, driven by fixtures the repo OWNS).**
+  Playwright specs under `end2end-ui/` that walk the artefact's states with the peer mocked
+  (`page.route` / a fixture JSON): the signed-out state, the loading state, the "unavailable / 503"
+  state, and the ready state rendered from a mocked response. Plus the one assertion that catches
+  the failure below every time: **the deployed landing page is the artefact's page** — the design's
+  own heading/testid — and NOT the template's placeholder landing.
+  Preview NEVER deploys another service to make a spec pass: a peer in preview is a mock the repo
+  owns. That is the point of preview (it is where the design's surface and its error paths get
+  covered cheaply), and it is the rule the first design Plan broke.
+- **STAGING pack (real, per Arrival).** ONE path through the real thing — sign in with the seeded
+  user, then the primary read through the real service and its datastore. That is what staging is
+  for; it is not the preview pack with a different URL.
+
+Say both in the goal:
+
+```
+TESTS IN THIS PR — the page is not the deliverable on its own.
+  - end2end-ui/*.spec.ts: one spec per state the design shows (signed-out / loading / 503 /
+    ready), the peer MOCKED (page.route or a fixture committed in the repo — do NOT bring
+    another service into preview), and a spec asserting the landing page is the design's page,
+    not the template's placeholder landing.
+  - the STAGING pack: the one real end-to-end — sign in with the seeded test user, then the
+    primary read against the real service. Declare it where the observer reads the pack rows
+    (the cluster's config/qa-services.yaml, or the service repo's own pack declaration if that
+    is where this cluster reads it) — an undeclared pack never runs.
+  - do NOT copy the staging pack's real-auth spec into preview: a preview namespace deploys only
+    this service, so the login spec belongs to staging (it is `testIgnore`d in preview mode by
+    the template's playwright.config.ts).
+```
+
+Two structural notes, both measured:
+
+- the preview specs live in the SERVICE repo (`end2end-ui/`), so a Plan's PR can add them;
+- the staging pack ROWS live in the customer's GitOps repo (`config/qa-services.yaml`), which a
+  Plan step does not target — so a step that needs a staging pack must say so and a human (or a
+  follow-up gitops PR) adds the row, or the declaration moves into the service repo so one PR
+  carries both. Do not invent a row in a repo the step cannot write.

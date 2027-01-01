@@ -94,6 +94,20 @@ var (
 	// A dev agent reads the goal literally, so a goal naming it is a hazard the
 	// structural rules can't see (R27).
 	configRootRE = regexp.MustCompile(`config-root`)
+	// designArtefactRE matches a goal that cites a SEALED design artefact — the
+	// design MCP's read_artifact_file, or a literal artifact_id. Such a goal is the
+	// only place the design reaches the building agent, and it has one measured
+	// failure mode: the agent builds the design NEXT TO the template's chrome
+	// because the goal said "match the look" (customer17/demo-board, 2026-12-28).
+	// So the goal must also say the artefact is the WHOLE page (R28).
+	// It keys on the DESIGN MCP's own names, not on the bare word `artifact_id` — that
+	// is also a log field in the artifact-api plans (measured: two of them warned on
+	// nothing). A goal cites a sealed artefact by calling read_artifact_file (or by
+	// naming the design MCP), and nothing else.
+	designArtefactRE = regexp.MustCompile(`read_artifact_file|mcp__design__`)
+	// wholePageRE is how a goal says the artefact owns the page — either of the two
+	// phrasings the guidance uses.
+	wholePageRE = regexp.MustCompile(`(?i)(whole|entire)\s+(page|screen)|is the page|replaces the (template|placeholder)`)
 )
 
 // infraAgentPrefix matches the privileged infra agents (release-verify /
@@ -287,6 +301,33 @@ func lintGoalHazards(s map[string]any, sw string, f *Findings) {
 		return
 	}
 	f.warn("R27", sw, "step goal references config-root — the JX-rendered config-root tree is boot output and must never be hand-edited (boot overwrites it). Edit the source instead (helmfile.yaml / .jx/gitops inputs) and let boot re-render; if the goal only warns against editing config-root, ignore this")
+}
+
+// lintDesignArtefactGoal (R28) checks the goal of a step that cites a SEALED design
+// artefact.
+//
+// WHY. The design artefact is the only place a design reaches the building agent. The
+// first Plan that cited one said "match option-a's LOOK" and "make the ticker the
+// board's landing route", and the agent did exactly that — inside the golden
+// template's demo shell (its nav, its fleet-status route, its token-dump card, and the
+// template specs that assert them). The delivered page was the design plus chrome, and
+// the gate suite defended the chrome because the template's own tests asserted it
+// (customer17/demo-board, 2026-12-28). The template is a SCAFFOLD now and the guidance
+// says "the artefact is the whole page" — this rule makes a goal that cites an
+// artefact say so too, because prose is what the agent reads.
+//
+// WARNING, not error: goal prose is heuristic (a goal that quotes the guidance
+// verbatim, or says it in other words, passes; a goal that is merely missing the
+// sentence is worth a look rather than a hard block).
+func lintDesignArtefactGoal(s map[string]any, sw string, f *Findings) {
+	goal := asStr(mapOf(s["inputs"])["goal"])
+	if goal == "" || !designArtefactRE.MatchString(goal) {
+		return
+	}
+	if wholePageRE.MatchString(goal) {
+		return
+	}
+	f.warn("R28", sw, "step goal cites a sealed design artefact but never says the artefact is the WHOLE page — the first Plan that did this produced the design inside the template's demo shell (nav / demo screens / token dump, and the specs that asserted them): measured on customer17/demo-board, 2026-12-28. Add the sentence the guidance gives verbatim (AGENTS.md \"A design artefact is the WHOLE screen\"): THE ARTEFACT IS THE WHOLE PAGE — it replaces the template's placeholder landing and any template chrome the design does not show, and delete the template specs that assert that chrome")
 }
 
 func strset(keys ...string) map[string]bool {
@@ -564,8 +605,9 @@ func lintPlan(planName string, spec map[string]any, where string, f *Findings, i
 			// R26/R27 gate on the TARGET (repo, goal prose), not the agentType —
 			// run them regardless of whether agentType was set, so a dev agent
 			// pointed at a GitOps repo can't slip past the agentType-keyed R22.
-			lintGitOpsRepoTarget(s, sw, f) // R26 gitops-repo target is infra
-			lintGoalHazards(s, sw, f)      // R27 goal-prose hazards (config-root)
+			lintGitOpsRepoTarget(s, sw, f)   // R26 gitops-repo target is infra
+			lintGoalHazards(s, sw, f)        // R27 goal-prose hazards (config-root)
+			lintDesignArtefactGoal(s, sw, f) // R28 design-citing goal must own the whole page
 		}
 		// R19 test/kind coherence
 		lintTestDirected(planIsTest, s, sw, f)
