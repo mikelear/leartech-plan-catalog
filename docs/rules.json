@@ -161,6 +161,12 @@
       "title": "Goal-prose hazards",
       "why": "The structural rules cannot see inside a step's free-text inputs.goal, so a hazardous instruction — today, editing the JX-rendered config-root tree — slips through. config-root/ is boot-rendered output; hand-editing it is always wrong because boot overwrites it, and a dev agent reads the goal literally. (Advisory warning — goal prose is heuristic, so this surfaces the hazard for human + ai-review rather than hard-gating.)",
       "fix": "Do not instruct edits to config-root in a step goal. Edit the source (helmfile.yaml / .jx/gitops inputs) and let boot re-render config-root. If the goal merely warns against editing config-root, this is safe to ignore."
+    },
+    {
+      "id": "R28",
+      "title": "A design-citing goal owns the WHOLE page",
+      "why": "A step goal that cites a SEALED design artefact (mcp__design__read_artifact_file, an artifact_id) is the only place the design reaches the building agent. The first Plan that cited one said 'match option-a's LOOK' and 'make it the landing route' — and the agent delivered the design INSIDE the golden template's demo shell (its nav, its fleet-status route, its token-dump card, and the template specs that asserted them), because 'the look' is styling and 'landing route' is a route INSIDE an app. The template is a scaffold now and the guidance says the artefact is the whole page; a goal that cites an artefact must say so too. (Advisory warning — goal prose is heuristic.)",
+      "fix": "Add the sentence the guidance gives (AGENTS.md 'A design artefact is the WHOLE screen'): THE ARTEFACT IS THE WHOLE PAGE — it replaces the template's placeholder landing and any template chrome the design does not show (template navigation, demo screens, debug panels), and delete the template specs that assert that chrome. Do not say only 'match the look' or 'the landing route'."
     }
   ],
   "schema_version": "v1"

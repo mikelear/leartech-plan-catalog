@@ -1,4 +1,4 @@
-# Plan Catalog rules (R1–R27)
+# Plan Catalog rules (R1–R28)
 
 _Generated from `pkg/planlint` — do not edit by hand; run `make rules`._
 
@@ -33,6 +33,7 @@ Every rule the deterministic `plan-lint` gate enforces. Errors block merge; a fa
 | [R25](#r25) | Verdict steps must be deterministic | A kind: check step handed to a DEV agentType (go/ng/rust/py) cannot produce a deterministic verdict. A dev agent is a single LLM query() session: it exits 0 unless it crashes or hits max-turns, so a goal saying "FAIL (exit non-zero) if any assertion fails" is untrue — the runtime discards the verdict (see hub/status/agent-verdict-exit-code-fix-2026-08-05.md, still SPEC). Observed live: a verify step reported six of six assertions un-executed and verdict FAIL in prose while the session exited 0. Deterministic verification belongs on an infra agent with a canned action, which R22 requires be composed via use: a PlanTemplate. |
 | [R26](#r26) | GitOps repo targets are template-only | A step whose target repo is a cluster GitOps repo (jx-build-cluster-*) edits live helmfiles and JX-rendered config-root across the fleet — privileged infra work no matter which agentType runs it. R22 catches this only when the step declares an infra agentType, so a dev agent (e.g. leartech-agent-go) pointed at jx-build-cluster-gsm bypasses it. That is exactly the governance hole R22 exists to close, reached from the repo side rather than the agent side. A one-off GitOps decommission/enablement is operator work (needs-human:gitops-overlay); a recurring one belongs in an OWNERS-gated PlanTemplate. |
 | [R27](#r27) | Goal-prose hazards | The structural rules cannot see inside a step's free-text inputs.goal, so a hazardous instruction — today, editing the JX-rendered config-root tree — slips through. config-root/ is boot-rendered output; hand-editing it is always wrong because boot overwrites it, and a dev agent reads the goal literally. (Advisory warning — goal prose is heuristic, so this surfaces the hazard for human + ai-review rather than hard-gating.) |
+| [R28](#r28) | A design-citing goal owns the WHOLE page | A step goal that cites a SEALED design artefact (mcp__design__read_artifact_file, an artifact_id) is the only place the design reaches the building agent. The first Plan that cited one said 'match option-a's LOOK' and 'make it the landing route' — and the agent delivered the design INSIDE the golden template's demo shell (its nav, its fleet-status route, its token-dump card, and the template specs that asserted them), because 'the look' is styling and 'landing route' is a route INSIDE an app. The template is a scaffold now and the guidance says the artefact is the whole page; a goal that cites an artefact must say so too. (Advisory warning — goal prose is heuristic.) |
 
 ## R1 — Valid document
 
@@ -195,4 +196,10 @@ Every rule the deterministic `plan-lint` gate enforces. Errors block merge; a fa
 **Why:** The structural rules cannot see inside a step's free-text inputs.goal, so a hazardous instruction — today, editing the JX-rendered config-root tree — slips through. config-root/ is boot-rendered output; hand-editing it is always wrong because boot overwrites it, and a dev agent reads the goal literally. (Advisory warning — goal prose is heuristic, so this surfaces the hazard for human + ai-review rather than hard-gating.)
 
 **Fix:** Do not instruct edits to config-root in a step goal. Edit the source (helmfile.yaml / .jx/gitops inputs) and let boot re-render config-root. If the goal merely warns against editing config-root, this is safe to ignore.
+
+## R28 — A design-citing goal owns the WHOLE page
+
+**Why:** A step goal that cites a SEALED design artefact (mcp__design__read_artifact_file, an artifact_id) is the only place the design reaches the building agent. The first Plan that cited one said 'match option-a's LOOK' and 'make it the landing route' — and the agent delivered the design INSIDE the golden template's demo shell (its nav, its fleet-status route, its token-dump card, and the template specs that asserted them), because 'the look' is styling and 'landing route' is a route INSIDE an app. The template is a scaffold now and the guidance says the artefact is the whole page; a goal that cites an artefact must say so too. (Advisory warning — goal prose is heuristic.)
+
+**Fix:** Add the sentence the guidance gives (AGENTS.md 'A design artefact is the WHOLE screen'): THE ARTEFACT IS THE WHOLE PAGE — it replaces the template's placeholder landing and any template chrome the design does not show (template navigation, demo screens, debug panels), and delete the template specs that assert that chrome. Do not say only 'match the look' or 'the landing route'.
 

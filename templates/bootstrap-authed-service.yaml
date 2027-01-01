@@ -252,6 +252,13 @@ spec:
           template's demo chrome and the specs that assert it. If no design artefact is cited, replace
           the placeholder copy with this service's first screen and still do not add demo chrome of
           your own.
+          AND SHIP THE PAGE'S TESTS IN THE SAME PR. The screen is not the deliverable on its own:
+          add end2end-ui specs for the states the design shows (signed-out / loading / 503 / ready)
+          with the peer MOCKED (page.route or a fixture in the repo — never bring another service
+          into preview), one spec asserting the landing page is the design's page and not the
+          template's placeholder landing, and the ONE real staging pack (sign in with the seeded
+          user, then the primary read against the real service). Do NOT copy the staging login spec
+          into preview: a preview namespace deploys only this service.
           KEEP whatever the template wired (auth already noted; also DB, backing clients, etc.) —
           do NOT rip it out. The service MUST reach /health green: if ANY inherited dependency
           isn't provisioned yet (a DB/CNPG secret, a backing service), make that connection
